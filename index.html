@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AuraStock · 兔兔炒股看板</title>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;600;700&family=Noto+Sans+SC:wght@400;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-cream: #fffdf9;
+      --bg-blush: #fff5f0;
+      --rose-gold: #c9a087;
+      --rose-gold-light: #e8c4b0;
+      --rose-gold-deep: #a67c5b;
+      --glass: rgba(255, 253, 249, 0.72);
+      --glass-border: rgba(201, 160, 135, 0.35);
+      --text-primary: #2c2420;
+      --text-muted: #7a6f68;
+      --up: #e85d6a;
+      --down: #4db88a;
+      --shadow: 0 8px 32px rgba(166, 124, 91, 0.12);
+      --radius: 20px;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: "DM Sans", "Noto Sans SC", system-ui, sans-serif;
+      min-height: 100vh;
+      color: var(--text-primary);
+      background: linear-gradient(165deg, var(--bg-cream) 0%, var(--bg-blush) 45%, #ffefe8 100%);
+      background-attachment: fixed;
+    }
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      background:
+        radial-gradient(ellipse 80% 50% at 10% 0%, rgba(232, 196, 176, 0.25), transparent 50%),
+        radial-gradient(ellipse 60% 40% at 90% 10%, rgba(255, 220, 200, 0.3), transparent 45%);
+      pointer-events: none;
+      z-index: 0;
+    }
+    .app { position: relative; z-index: 1; max-width: 1280px; margin: 0 auto; padding: 24px 20px 48px; }
+    .glass {
+      background: var(--glass);
+      backdrop-filter: blur(20px) saturate(1.2);
+      -webkit-backdrop-filter: blur(20px) saturate(1.2);
+      border: 1px solid var(--glass-border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow), inset 0 1px 0 rgba(255, 255, 255, 0.8);
+    }
+    header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 16px; margin-bottom: 28px; }
+    .brand { display: flex; align-items: center; gap: 14px; }
+    .logo {
+      width: 52px; height: 52px; border-radius: 16px;
+      background: linear-gradient(135deg, var(--rose-gold-light), var(--rose-gold));
+      display: flex; align-items: center; justify-content: center; font-size: 28px;
+      box-shadow: 0 4px 16px rgba(201, 160, 135, 0.35);
+    }
+    .brand h1 {
+      font-size: 1.5rem; font-weight: 700;
+      background: linear-gradient(120deg, var(--rose-gold-deep), var(--rose-gold));
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
+    }
+    .brand p { font-size: 0.8rem; color: var(--text-muted); margin-top: 2px; }
+    .clock { text-align: right; padding: 12px 18px; font-variant-numeric: tabular-nums; }
+    .clock .time { font-size: 1.25rem; font-weight: 600; color: var(--rose-gold-deep); }
+    .clock .date { font-size: 0.75rem; color: var(--text-muted); }
+    .indices { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; margin-bottom: 24px; }
+    .index-card { padding: 18px 20px; transition: transform 0.2s, box-shadow 0.2s; }
+    .index-card:hover { transform: translateY(-2px); box-shadow: 0 12px 40px rgba(166, 124, 91, 0.18); }
+    .index-card .label { font-size: 0.8rem; color: var(--text-muted); margin-bottom: 6px; }
+    .index-card .value { font-size: 1.35rem; font-weight: 700; }
+    .index-card .change { font-size: 0.85rem; margin-top: 4px; font-weight: 500; }
+    .up { color: var(--up); } .down { color: var(--down); }
+    .main-grid { display: grid; grid-template-columns: 1fr 340px; gap: 20px; }
+    @media (max-width: 900px) { .main-grid { grid-template-columns: 1fr; } }
+    .panel { padding: 22px; }
+    .panel-title { display: flex; align-items: center; justify-content: space-between; margin-bottom: 18px; }
+    .panel-title h2 { font-size: 1rem; font-weight: 600; color: var(--rose-gold-deep); }
+    .panel-title span { font-size: 0.7rem; color: var(--text-muted); padding: 4px 10px; border-radius: 999px; background: rgba(201, 160, 135, 0.12); }
+    table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+    th { text-align: left; font-weight: 500; color: var(--text-muted); padding: 10px 8px; border-bottom: 1px solid rgba(201, 160, 135, 0.2); font-size: 0.75rem; }
+    th.num, td.num { text-align: right; }
+    td { padding: 14px 8px; border-bottom: 1px solid rgba(201, 160, 135, 0.08); font-variant-numeric: tabular-nums; }
+    tr:hover td { background: rgba(255, 245, 240, 0.6); }
+    .stock-name { font-weight: 600; }
+    .stock-code { font-size: 0.72rem; color: var(--text-muted); }
+    .spark { width: 72px; height: 28px; vertical-align: middle; }
+    .watchlist-add { display: flex; gap: 8px; margin-bottom: 16px; }
+    .watchlist-add input {
+      flex: 1; padding: 10px 14px; border: 1px solid var(--glass-border); border-radius: 12px;
+      background: rgba(255, 255, 255, 0.6); font-family: inherit; font-size: 0.85rem; outline: none;
+    }
+    .watchlist-add input:focus { border-color: var(--rose-gold); box-shadow: 0 0 0 3px rgba(201, 160, 135, 0.2); }
+    .btn {
+      padding: 10px 16px; border: none; border-radius: 12px;
+      background: linear-gradient(135deg, var(--rose-gold), var(--rose-gold-deep));
+      color: #fffdf9; font-weight: 600; font-size: 0.85rem; cursor: pointer;
+    }
+    .btn:hover { opacity: 0.92; }
+    .market-status {
+      padding: 14px 16px; border-radius: 14px;
+      background: linear-gradient(135deg, rgba(232, 196, 176, 0.25), rgba(255, 253, 249, 0.5));
+      font-size: 0.85rem;
+    }
+    .market-status strong { color: var(--rose-gold-deep); }
+    .news-list { list-style: none; }
+    .news-list li { padding: 12px 0; border-bottom: 1px solid rgba(201, 160, 135, 0.1); font-size: 0.82rem; line-height: 1.45; }
+    .news-list li span { display: block; font-size: 0.7rem; color: var(--text-muted); margin-top: 4px; }
+    footer { text-align: center; margin-top: 32px; font-size: 0.72rem; color: var(--text-muted); }
+    .pulse { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--down); margin-right: 6px; animation: pulse 2s ease infinite; }
+    @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.5; } }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <motion-div class="brand">
+        <div class="logo" aria-hidden="true">兔</div>
+        <div>
+          <h1>AuraStock</h1>
+          <p>未来兔兔 · 玫瑰金液态玻璃看板</p>
+        </div>
+      </div>
+      <div class="clock glass">
+        <motion-div class="time" id="clockTime">--:--:--</div>
+        <div class="date" id="clockDate">加载中</div>
+      </div>
+    </header>
+    <section class="indices" id="indices" aria-label="主要指数"></section>
+    <div class="main-grid">
+      <section class="glass panel">
+        <div class="panel-title">
+          <h2>自选股</h2>
+          <span>演示数据 · 可扩展行情 API</span>
+        </div>
+        <table>
+          <thead>
+            <tr>
+              <th>名称</th>
+              <th class="num">最新价</th>
+              <th class="num">涨跌幅</th>
+              <th class="num">涨跌额</th>
+              <th class="num">成交量</th>
+              <th class="num">走势</th>
+            </tr>
+          </thead>
+          <tbody id="stockTable"></tbody>
+        </table>
+      </section>
+      <aside>
+        <section class="glass panel" style="margin-bottom:16px">
+          <div class="panel-title"><h2>快捷添加</h2></div>
+          <div class="watchlist-add">
+            <input type="text" id="symbolInput" placeholder="代码，如 600519" maxlength="12" />
+            <button type="button" class="btn" id="addBtn">添加</button>
+          </div>
+          <div class="market-status" id="marketStatus">
+            <span class="pulse"></span><strong>市场状态</strong> · 同步中
+          </div>
+        </section>
+        <section class="glass panel">
+          <div class="panel-title"><h2>要闻速递</h2><span>模拟</span></motion-div>
+          <ul class="news-list" id="newsList"></ul>
+        </section>
+      </aside>
+    </div>
+    <footer>AuraStock v1.0 · #FFFDF9 兔兔苹果风 · 数据仅供演示</footer>
+  </div>
+  <script>
+    const MOCK_INDICES = [
+      { name: "上证指数", code: "000001", price: 3124.56, change: 0.42 },
+      { name: "深证成指", code: "399001", price: 9856.32, change: -0.18 },
+      { name: "创业板指", code: "399006", price: 1923.45, change: 0.65 },
+      { name: "科创50", code: "000688", price: 876.21, change: 1.02 },
+    ];
+    const MOCK_STOCKS = [
+      { name: "贵州茅台", code: "600519", price: 1688, change: 1.24, volume: "2.1万手" },
+      { name: "宁德时代", code: "300750", price: 198.5, change: -0.86, volume: "18.4万手" },
+      { name: "比亚迪", code: "002594", price: 256.3, change: 2.15, volume: "9.7万手" },
+      { name: "招商银行", code: "600036", price: 35.82, change: 0.33, volume: "42.1万手" },
+      { name: "中芯国际", code: "688981", price: 48.6, change: -1.12, volume: "31.2万手" },
+      { name: "东方财富", code: "300059", price: 15.28, change: 3.45, volume: "156万手" },
+    ];
+    const MOCK_NEWS = [
+      { title: "北向资金净流入超 80 亿元，消费板块获青睐", time: "10:32" },
+      { title: "半导体产业链午后拉升，多家龙头创阶段新高", time: "11:05" },
+      { title: "央行开展逆回购操作，维护流动性合理充裕", time: "09:15" },
+      { title: "新能源车销量数据公布，产业链情绪回暖", time: "昨日" },
+    ];
+    let watchlist = [...MOCK_STOCKS];
+    const fmt = (n, d = 2) => Number(n).toLocaleString("zh-CN", { minimumFractionDigits: d, maximumFractionDigits: d });
+    const chgCls = (v) => (v >= 0 ? "up" : "down");
+    function sparkPath(pts, w = 72, h = 28) {
+      const min = Math.min(...pts), max = Math.max(...pts), r = max - min || 1, step = w / (pts.length - 1);
+      const c = pts.map((p, i) => `${i * step},${h - ((p - min) / r) * (h - 4) - 2}`);
+      return `M${c.join(" L")}`;
+    }
+    function renderSpark(ch) {
+      const pts = Array.from({ length: 12 }, (_, i) => 50 + (ch / 100) * 30 * (i / 11) + Math.sin(i * 1.2) * 4);
+      const stroke = ch >= 0 ? "#e85d6a" : "#4db88a";
+      return `<svg class="spark" viewBox="0 0 72 28"><path d="${sparkPath(pts)}" fill="none" stroke="${stroke}" stroke-width="1.5"/></svg>`;
+    }
+    function renderIndices() {
+      document.getElementById("indices").innerHTML = MOCK_INDICES.map((i) => {
+        const amt = i.price * (i.change / 100), s = i.change >= 0 ? "+" : "", c = chgCls(i.change);
+        return `<article class="glass index-card"><div class="label">${i.name} · ${i.code}</div><motion-div class="value">${fmt(i.price)}</div><div class="change ${c}">${s}${fmt(i.change)}% · ${s}${fmt(amt)}</div></article>`;
+      }).join("");
+    }
+    function renderTable() {
+      document.getElementById("stockTable").innerHTML = watchlist.map((s) => {
+        const amt = s.price * (s.change / 100), sign = s.change >= 0 ? "+" : "", c = chgCls(s.change);
+        return `<tr><td><div class="stock-name">${s.name}</div><div class="stock-code">${s.code}</div></td><td class="num">${fmt(s.price)}</td><td class="num ${c}">${sign}${fmt(s.change)}%</td><td class="num ${c}">${sign}${fmt(amt)}</td><td class="num">${s.volume}</td><td class="num">${renderSpark(s.change)}</td></tr>`;
+      }).join("");
+    }
+    function renderNews() {
+      document.getElementById("newsList").innerHTML = MOCK_NEWS.map((n) => `<li>${n.title}<span>${n.time}</span></li>`).join("");
+    }
+    function updateClock() {
+      const now = new Date();
+      document.getElementById("clockTime").textContent = now.toLocaleTimeString("zh-CN", { hour12: false });
+      document.getElementById("clockDate").textContent = now.toLocaleDateString("zh-CN", { weekday: "long", year: "numeric", month: "long", day: "numeric" });
+    }
+    function updateMarketStatus() {
+      const now = new Date(), m = now.getHours() * 60 + now.getMinutes(), wk = now.getDay() === 0 || now.getDay() === 6;
+      let st = "休市";
+      if (!wk) {
+        if (m >= 570 && m < 690) st = "上午交易中";
+        else if (m >= 780 && m < 900) st = "下午交易中";
+        else if (m >= 555 && m < 570) st = "集合竞价";
+      }
+      document.getElementById("marketStatus").innerHTML = `<span class="pulse"></span><strong>${st}</strong> · A股 ${wk ? "周末" : "工作日"}`;
+    }
+    document.getElementById("addBtn").addEventListener("click", () => {
+      const raw = document.getElementById("symbolInput").value.trim();
+      if (!raw) return;
+      const code = raw.replace(/\D/g, "").slice(0, 6) || String(600000 + watchlist.length);
+      watchlist.unshift({ name: `自选 ${code}`, code, price: +(80 + Math.random() * 200).toFixed(2), change: +((Math.random() - 0.45) * 6).toFixed(2), volume: `${(Math.random() * 50 + 1).toFixed(1)}万手` });
+      document.getElementById("symbolInput").value = "";
+      renderTable();
+    });
+    renderIndices(); renderTable(); renderNews(); updateClock(); updateMarketStatus();
+    setInterval(updateClock, 1000);
+    setInterval(() => { MOCK_INDICES.forEach((i) => { i.change += (Math.random() - 0.5) * 0.05; i.price *= 1 + (Math.random() - 0.5) * 0.0003; }); renderIndices(); }, 4000);
+  </script>
+</body>
+</html>
